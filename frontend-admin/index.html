@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生成绩管理系统</title>
+    <script src="chart.min.js"></script>
+    <link rel="stylesheet" href="assets/fontawesome/css/all.min.css">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- 登录页面 -->
+    <div id="loginPage" class="login-page">
+        <div class="login-bg-shapes">
+            <div class="shape shape-1"></div>
+            <div class="shape shape-2"></div>
+            <div class="shape shape-3"></div>
+        </div>
+        <div class="login-card">
+            <div class="login-header">
+                <div class="login-logo">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+                <h1>学生成绩管理系统</h1>
+                <p>请登录以继续</p>
+            </div>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-user"></i> 用户名</label>
+                    <input type="text" class="form-input" id="loginUsername" placeholder="请输入用户名" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-lock"></i> 密码</label>
+                    <input type="password" class="form-input" id="loginPassword" placeholder="请输入密码" required>
+                </div>
+                <button type="submit" class="btn btn-primary btn-login"><i class="fas fa-sign-in-alt"></i> 登 录</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- 主应用 -->
+    <div id="mainApp" class="main-app" style="display:none">
+        <!-- 移动端菜单按钮 -->
+        <button class="menu-toggle" onclick="toggleSidebar()" aria-label="打开菜单">☰</button>
+        <!-- 侧边栏遮罩 -->
+        <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
+        
+        <!-- 侧边栏 -->
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon"><i class="fas fa-graduation-cap"></i></div>
+                <span class="logo-text">成绩管理</span>
+            </div>
+            
+            <nav class="nav-menu">
+                <a class="nav-item active" data-page="dashboard">
+                    <span class="nav-icon"><i class="fas fa-chart-pie"></i></span>
+                    <span>数据看板</span>
+                </a>
+                <a class="nav-item" data-page="students" data-role="admin,teacher">
+                    <span class="nav-icon"><i class="fas fa-users"></i></span>
+                    <span>学生管理</span>
+                </a>
+                <a class="nav-item" data-page="report">
+                    <span class="nav-icon"><i class="fas fa-chart-line"></i></span>
+                    <span>统计报表</span>
+                </a>
+                <a class="nav-item" data-page="mygrade" data-role="student">
+                    <span class="nav-icon"><i class="fas fa-file-alt"></i></span>
+                    <span>我的成绩</span>
+                </a>
+                <a class="nav-item" data-page="import" data-role="admin,teacher">
+                    <span class="nav-icon"><i class="fas fa-exchange-alt"></i></span>
+                    <span>导入导出</span>
+                </a>
+            </nav>
+            
+            <div class="user-card">
+                <div class="user-avatar" id="userAvatar">A</div>
+                <div class="user-info">
+                    <div class="user-name" id="userName">管理员</div>
+                    <div class="user-role" id="userRole">超级管理员</div>
+                </div>
+                <button class="btn-logout" onclick="logout()" title="退出登录"><i class="fas fa-sign-out-alt"></i></button>
+            </div>
+        </aside>
+
+        <!-- 主内容区 -->
+        <main class="main-content">
+            <!-- 数据看板页 -->
+            <div id="page-dashboard" class="page active">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">数据看板</h1>
+                        <p class="page-subtitle">实时数据统计概览</p>
+                    </div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon"><i class="fas fa-users"></i></div>
+                        </div>
+                        <div class="stat-value" id="totalStudents">0</div>
+                        <div class="stat-label">学生总数</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon"><i class="fas fa-book"></i></div>
+                        </div>
+                        <div class="stat-value" id="avgChinese">0</div>
+                        <div class="stat-label">语文平均分</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon"><i class="fas fa-calculator"></i></div>
+                        </div>
+                        <div class="stat-value" id="avgMath">0</div>
+                        <div class="stat-label">数学平均分</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-header">
+                            <div class="stat-icon"><i class="fas fa-globe"></i></div>
+                        </div>
+                        <div class="stat-value" id="avgEnglish">0</div>
+                        <div class="stat-label">英语平均分</div>
+                    </div>
+                </div>
+                <div class="charts-grid">
+                    <div class="content-panel">
+                        <div class="panel-header"><h2 class="panel-title">成绩分布</h2></div>
+                        <div class="chart-container"><canvas id="distributionChart"></canvas></div>
+                    </div>
+                    <div class="content-panel">
+                        <div class="panel-header"><h2 class="panel-title">成绩排行榜 TOP10</h2></div>
+                        <div class="ranking-list" id="rankingList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 学生管理页 -->
+            <div id="page-students" class="page">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">学生管理</h1>
+                        <p class="page-subtitle">管理学生信息与成绩</p>
+                    </div>
+                    <div class="top-actions">
+                        <div class="search-box">
+                            <input type="text" placeholder="搜索学生..." id="searchInput">
+                        </div>
+                        <button class="btn btn-primary" onclick="openAddModal()"><i class="fas fa-plus"></i> 添加学生</button>
+                    </div>
+                </div>
+                <div class="content-panel">
+                    <div class="panel-header">
+                        <h2 class="panel-title">学生列表</h2>
+                        <button class="btn btn-secondary btn-sm" onclick="loadStudents()"><i class="fas fa-sync-alt"></i> 刷新</button>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr><th>学生信息</th><th>语文</th><th>数学</th><th>英语</th><th>总分</th><th>平均分</th><th>操作</th></tr>
+                            </thead>
+                            <tbody id="studentList"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 统计报表页 -->
+            <div id="page-report" class="page">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">统计报表</h1>
+                        <p class="page-subtitle">详细成绩分析报表</p>
+                    </div>
+                </div>
+                <div class="stats-grid">
+                    <div class="stat-card"><div class="stat-icon"><i class="fas fa-book"></i></div><div class="stat-value" id="rptMaxChinese">0</div><div class="stat-label">语文最高分</div></div>
+                    <div class="stat-card"><div class="stat-icon"><i class="fas fa-calculator"></i></div><div class="stat-value" id="rptMaxMath">0</div><div class="stat-label">数学最高分</div></div>
+                    <div class="stat-card"><div class="stat-icon"><i class="fas fa-globe"></i></div><div class="stat-value" id="rptMaxEnglish">0</div><div class="stat-label">英语最高分</div></div>
+                    <div class="stat-card"><div class="stat-icon"><i class="fas fa-chart-bar"></i></div><div class="stat-value" id="rptTotal">0</div><div class="stat-label">学生总数</div></div>
+                </div>
+                <div class="report-grid">
+                    <div class="content-panel">
+                        <div class="panel-header"><h2 class="panel-title">各科平均分对比</h2></div>
+                        <div class="chart-container"><canvas id="avgChart"></canvas></div>
+                    </div>
+                    <div class="content-panel">
+                        <div class="panel-header"><h2 class="panel-title">各科最高/最低分</h2></div>
+                        <div class="chart-container"><canvas id="minMaxChart"></canvas></div>
+                    </div>
+                </div>
+                <div class="content-panel" style="margin-top:24px">
+                    <div class="panel-header"><h2 class="panel-title">分数段分布</h2></div>
+                    <div class="chart-container" style="height:300px"><canvas id="segmentChart"></canvas></div>
+                </div>
+            </div>
+
+            <!-- 我的成绩页(学生) -->
+            <div id="page-mygrade" class="page">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">我的成绩</h1>
+                        <p class="page-subtitle">查看个人成绩详情</p>
+                    </div>
+                </div>
+                <div class="my-grade-card" id="myGradeCard">
+                    <div class="grade-header">
+                        <div class="grade-avatar" id="myAvatar">李</div>
+                        <div class="grade-info">
+                            <h2 id="myName">李同学</h2>
+                            <p id="myStudentId">学号：2024001</p>
+                        </div>
+                    </div>
+                    <div class="grade-scores">
+                        <div class="grade-item"><span class="grade-subject">语文</span><span class="grade-score" id="myChinese">--</span></div>
+                        <div class="grade-item"><span class="grade-subject">数学</span><span class="grade-score" id="myMath">--</span></div>
+                        <div class="grade-item"><span class="grade-subject">英语</span><span class="grade-score" id="myEnglish">--</span></div>
+                    </div>
+                    <div class="grade-summary">
+                        <div class="summary-item"><span>总分</span><span id="myTotal">--</span></div>
+                        <div class="summary-item"><span>平均分</span><span id="myAverage">--</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 导入导出页 -->
+            <div id="page-import" class="page">
+                <div class="top-bar">
+                    <div>
+                        <h1 class="page-title">导入导出</h1>
+                        <p class="page-subtitle">批量导入导出学生数据</p>
+                    </div>
+                </div>
+                <div class="import-export-grid">
+                    <div class="content-panel">
+                        <div class="panel-header"><h2 class="panel-title"><i class="fas fa-upload"></i> 导出数据</h2></div>
+                        <div class="import-export-content">
+                            <div class="import-export-icon"><i class="fas fa-file-csv"></i></div>
+                            <p>将所有学生数据导出为 CSV 文件</p>
+                            <button class="btn btn-primary btn-block" onclick="exportData()"><i class="fas fa-download"></i> 下载 CSV 文件</button>
+                        </div>
+                    </div>
+                    <div class="content-panel">
+                        <div class="panel-header"><h2 class="panel-title"><i class="fas fa-download"></i> 导入数据</h2></div>
+                        <div class="import-export-content">
+                            <div class="import-export-icon"><i class="fas fa-file-import"></i></div>
+                            <p>上传 CSV 文件批量导入学生数据</p>
+                            <p class="hint">格式：学号,姓名,语文,数学,英语</p>
+                            <input type="file" id="importFile" accept=".csv" style="display:none" onchange="importData()">
+                            <button class="btn btn-success btn-block" onclick="document.getElementById('importFile').click()"><i class="fas fa-folder-open"></i> 选择文件并导入</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 添加学生弹窗 -->
+    <div id="addModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-user-plus"></i> 添加学生</h3>
+                <button class="modal-close" onclick="closeAddModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="addForm" class="modal-form">
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-id-card"></i> 学号</label>
+                    <input type="text" class="form-input" id="studentId" placeholder="请输入学号" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-user"></i> 姓名</label>
+                    <input type="text" class="form-input" id="name" placeholder="请输入姓名" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-book"></i> 语文</label>
+                        <input type="number" class="form-input" id="chinese" placeholder="0-100" min="0" max="100" step="0.5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-calculator"></i> 数学</label>
+                        <input type="number" class="form-input" id="math" placeholder="0-100" min="0" max="100" step="0.5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-globe"></i> 英语</label>
+                        <input type="number" class="form-input" id="english" placeholder="0-100" min="0" max="100" step="0.5">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeAddModal()"><i class="fas fa-times"></i> 取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-check"></i> 添加</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑弹窗 -->
+    <div id="editModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-edit"></i> 编辑学生信息</h3>
+                <button class="modal-close" onclick="closeModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <form id="editForm" class="modal-form">
+                <input type="hidden" id="editId">
+                <div class="form-group">
+                    <label class="form-label"><i class="fas fa-user"></i> 姓名</label>
+                    <input type="text" class="form-input" id="editName" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-book"></i> 语文</label>
+                        <input type="number" class="form-input" id="editChinese" min="0" max="100" step="0.5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-calculator"></i> 数学</label>
+                        <input type="number" class="form-input" id="editMath" min="0" max="100" step="0.5">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label"><i class="fas fa-globe"></i> 英语</label>
+                        <input type="number" class="form-input" id="editEnglish" min="0" max="100" step="0.5">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="closeModal()"><i class="fas fa-times"></i> 取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> 保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 自定义确认对话框 -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3 class="modal-title" id="confirmTitle"><i class="fas fa-exclamation-triangle"></i> 确认操作</h3>
+                <button class="modal-close" onclick="closeConfirmModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" style="text-align: center; padding: 24px;">
+                <div class="confirm-icon"><i class="fas fa-question-circle"></i></div>
+                <p id="confirmMessage">确定要执行此操作吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" onclick="closeConfirmModal()"><i class="fas fa-times"></i> 取消</button>
+                <button type="button" class="btn btn-danger" id="confirmBtn"><i class="fas fa-check"></i> 确认</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- JavaScript 模块 -->
+    <script src="modules/api.js"></script>
+    <script src="modules/ui.js"></script>
+    <script src="modules/validators.js"></script>
+    <script src="modules/errors.js"></script>
+    <script src="modules/auth.js"></script>
+    <script src="modules/students.js"></script>
+    <script src="modules/charts.js"></script>
+    <script src="script.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+{
+  "name": "student-grade-frontend-admin",
+  "version": "1.0.0",
+  "description": "学生成绩管理系统 - 管理后台",
+  "scripts": {
+    "start": "http-server -p 8082 -c-1 --cors",
+    "build": "echo 'Static files, no build required'",
+    "lint": "echo 'No linter configured'"
+  },
+  "devDependencies": {
+    "http-server": "^14.1.1"
+  },
+  "keywords": ["student", "grade", "management"],
+  "author": "",
+  "license": "MIT"
+}

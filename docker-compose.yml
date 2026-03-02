@@ -1,0 +1,61 @@
+services:
+  # 后端服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: student-grade-backend
+    restart: unless-stopped
+    ports:
+      - "5001:5000"
+    volumes:
+      - backend-data:/app/data
+    environment:
+      - DB_PATH=/app/data/students.db
+      - SECRET_KEY=production-secret-key-change-me
+      - LOG_LEVEL=INFO
+    networks:
+      - student-grade-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/api/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  # 管理后台前端
+  frontend-admin:
+    build:
+      context: ./frontend-admin
+      dockerfile: Dockerfile
+    container_name: student-grade-frontend-admin
+    restart: unless-stopped
+    ports:
+      - "8089:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - student-grade-network
+
+  # 学生查询端前端
+  frontend-user:
+    build:
+      context: ./frontend-user
+      dockerfile: Dockerfile
+    container_name: student-grade-frontend-user
+    restart: unless-stopped
+    ports:
+      - "8087:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - student-grade-network
+
+volumes:
+  backend-data:
+
+networks:
+  student-grade-network:
+    driver: bridge
