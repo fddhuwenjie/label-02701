@@ -586,8 +586,32 @@ async function importData() {
     
     if (!file) return;
     
+    // 校验文件扩展名
     if (!file.name.endsWith('.csv')) {
         UI.showToast('请选择CSV文件', 'error');
+        fileInput.value = '';
+        return;
+    }
+    
+    // 校验文件大小（最大 5MB）
+    const maxSize = 5 * 1024 * 1024;
+    if (file.size > maxSize) {
+        UI.showToast('文件大小不能超过5MB', 'error');
+        fileInput.value = '';
+        return;
+    }
+    
+    // 校验文件内容格式
+    try {
+        const validationResult = await validateCSVFile(file);
+        if (!validationResult.valid) {
+            UI.showToast(validationResult.message, 'error');
+            fileInput.value = '';
+            return;
+        }
+    } catch (e) {
+        UI.showToast('文件读取失败，请重试', 'error');
+        fileInput.value = '';
         return;
     }
     
@@ -601,6 +625,62 @@ async function importData() {
     }
     
     fileInput.value = '';
+}
+
+/**
+ * 校验 CSV 文件内容
+ */
+async function validateCSVFile(file) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            const content = e.target.result;
+            const lines = content.split(/\r?\n/).filter(line => line.trim());
+            
+            // 校验文件不为空
+            if (lines.length === 0) {
+                resolve({ valid: false, message: 'CSV文件内容为空' });
+                return;
+            }
+            
+            // 校验表头
+            const header = lines[0].toLowerCase();
+            const requiredFields = ['学号', '姓名'];
+            const alternateFields = ['student_id', 'name'];
+            
+            const hasChineseHeader = requiredFields.some(f => header.includes(f));
+            const hasEnglishHeader = alternateFields.some(f => header.includes(f));
+            
+            if (!hasChineseHeader && !hasEnglishHeader) {
+                resolve({ 
+                    valid: false, 
+                    message: 'CSV格式错误：表头必须包含"学号"和"姓名"（或student_id和name）' 
+                });
+                return;
+            }
+            
+            // 校验至少有一行数据
+            if (lines.length < 2) {
+                resolve({ valid: false, message: 'CSV文件没有数据行' });
+                return;
+            }
+            
+            // 校验数据行数量（最多 1000 条）
+            if (lines.length > 1001) {
+                resolve({ valid: false, message: '单次导入数据不能超过1000条' });
+                return;
+            }
+            
+            resolve({ valid: true, message: '' });
+        };
+        
+        reader.onerror = function() {
+            resolve({ valid: false, message: '文件读取失败' });
+        };
+        
+        reader.readAsText(file);
+    });
 }
 
 /**

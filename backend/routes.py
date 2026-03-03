@@ -453,7 +453,20 @@ def import_csv():
         return jsonify({'success': False, 'message': '请上传CSV文件'}), 400
     
     try:
-        content = file.stream.read().decode('utf-8')
+        raw_content = file.stream.read()
+        # 尝试多种编码：UTF-8, GBK (Windows中文), GB2312, UTF-8 with BOM
+        encodings = ['utf-8-sig', 'utf-8', 'gbk', 'gb2312', 'gb18030', 'latin-1']
+        content = None
+        for encoding in encodings:
+            try:
+                content = raw_content.decode(encoding)
+                break
+            except (UnicodeDecodeError, LookupError):
+                continue
+        
+        if content is None:
+            return jsonify({'success': False, 'message': 'CSV文件编码不支持，请使用UTF-8或GBK编码'}), 400
+        
         reader = csv.DictReader(io.StringIO(content))
         
         imported = 0
