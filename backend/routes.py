@@ -413,9 +413,11 @@ def export_csv():
             writer.writerow([s.student_id, s.name, s.chinese, s.math, s.english])
         
         logger.info("数据导出成功")
+        # 添加 UTF-8 BOM 以便 Excel 正确识别中文编码
+        csv_content = '\ufeff' + output.getvalue()
         return Response(
-            output.getvalue(),
-            mimetype='text/csv',
+            csv_content.encode('utf-8'),
+            mimetype='text/csv; charset=utf-8',
             headers={'Content-Disposition': 'attachment; filename=students.csv'}
         )
     except Exception as e:
@@ -470,32 +472,64 @@ def import_csv():
         reader = csv.DictReader(io.StringIO(content))
         
         imported = 0
+        errors = []
+        row_num = 1
+        
         for row in reader:
+            row_num += 1
+            
+            # 清理字段名（去除空格和BOM字符）
+            cleaned_row = {k.strip().replace('\ufeff', ''): v.strip() if v else '' for k, v in row.items()}
+            
+            # 获取学号和姓名
+            student_id = cleaned_row.get('学号', cleaned_row.get('student_id', ''))
+            name = cleaned_row.get('姓名', cleaned_row.get('name', ''))
+            
+            # 跳过空行
+            if not student_id and not name:
+                continue
+            
+            # 解析成绩，处理空值和非数字
+            def parse_score(value):
+                if value is None or value == '':
+                    return 0
+                try:
+                    return float(value)
+                except (ValueError, TypeError):
+                    return 0
+            
             data = {
-                'student_id': row.get('学号', row.get('student_id', '')),
-                'name': row.get('姓名', row.get('name', '')),
-                'chinese': row.get('语文', row.get('chinese', 0)),
-                'math': row.get('数学', row.get('math', 0)),
-                'english': row.get('英语', row.get('english', 0))
+                'student_id': student_id,
+                'name': name,
+                'chinese': parse_score(cleaned_row.get('语文', cleaned_row.get('chinese', 0))),
+                'math': parse_score(cleaned_row.get('数学', cleaned_row.get('math', 0))),
+                'english': parse_score(cleaned_row.get('英语', cleaned_row.get('english', 0)))
             }
             
-            valid, _ = validate_student_data(data)
+            valid, error_msg = validate_student_data(data)
             if valid:
                 existing = Student.query.filter_by(student_id=data['student_id']).first()
                 if existing:
                     existing.name = data['name']
-                    existing.chinese = float(data['chinese'])
-                    existing.math = float(data['math'])
-                    existing.english = float(data['english'])
+                    existing.chinese = data['chinese']
+                    existing.math = data['math']
+                    existing.english = data['english']
                 else:
-                    student = Student(**{k: float(v) if k in ['chinese', 'math', 'english'] else v for k, v in data.items()})
+                    student = Student(**data)
                     db.session.add(student)
                 imported += 1
+            else:
+                errors.append(f"第{row_num}行: {error_msg}")
         
         db.session.commit()
-        logger.info(f"数据导入成功: {imported}条")
-        return jsonify({'success': True, 'message': f'成功导入 {imported} 条记录'})
+        
+        msg = f'成功导入 {imported} 条记录'
+        if errors:
+            msg += f'，{len(errors)}条失败'
+        
+        logger.info(f"数据导入完成: {imported}条成功, {len(errors)}条失败")
+        return jsonify({'success': True, 'message': msg, 'errors': errors[:10]})
     except Exception as e:
         db.session.rollback()
         logger.error(f"导入失败: {e}")
-        return jsonify({'success': False, 'message': str(e)}), 400
+        return jsonify({'success': False, 'message': f'导入失败: {str(e)}'}), 400
